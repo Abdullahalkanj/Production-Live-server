@@ -14,7 +14,6 @@ A production-ready web application that displays GitLab issues in real time. Thi
 - [Running the Application](#running-the-application)
 - [Deployment with Nginx](#deployment-with-nginx)
 - [Usage](#usage)
-- [License](#license)
 
 ## Features
 
