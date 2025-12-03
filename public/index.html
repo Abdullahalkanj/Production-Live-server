@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GitLab Issues Real-Time</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>GitLab Issues Real-Time</h1>
+  </header>
+  
+  <main>
+    <div class="issues-container" id="issuesContainer">
+      <!-- Issue cards will be dynamically inserted here -->
+    </div>
+  </main>
+  
+  <!-- Include the Socket.IO client library -->
+  <script src="/socket.io/socket.io.js"></script>
+  <!-- Include Axios for API requests -->
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script>
+    // Function to create a card element for an issue.
+    // Each card gets a data attribute with the issue id (if available) to avoid duplicates.
+    function createIssueCard(issue) {
+      const card = document.createElement('div');
+      card.className = 'issue-card';
+      if (issue.id) {
+        card.setAttribute('data-issue-id', issue.id);
+      }
+      
+      // Title
+      const titleEl = document.createElement('h2');
+      titleEl.className = 'issue-title';
+      titleEl.textContent = issue.title;
+      card.appendChild(titleEl);
+      
+      // Description
+      const descriptionEl = document.createElement('p');
+      descriptionEl.className = 'issue-description';
+      descriptionEl.textContent = issue.description || 'No description available.';
+      card.appendChild(descriptionEl);
+      
+      // Status
+      const statusEl = document.createElement('div');
+      statusEl.className = 'issue-status';
+      statusEl.textContent = issue.state;
+      if (issue.state.toLowerCase() === 'opened') {
+        statusEl.classList.add('opened');
+      } else if (issue.state.toLowerCase() === 'closed') {
+        statusEl.classList.add('closed');
+      }
+      card.appendChild(statusEl);
+      
+      return card;
+    }
+    
+    // Function to render the complete list of issues (initial load)
+    function renderIssues(issues) {
+      const container = document.getElementById('issuesContainer');
+      container.innerHTML = '';
+      issues.forEach(issueObj => {
+        // GitLab webhook/API may nest issue details under object_attributes
+        const issue = issueObj.object_attributes || issueObj;
+        container.appendChild(createIssueCard(issue));
+      });
+    }
+    
+    // Function to load issues from the API endpoint
+    function loadIssues() {
+      axios.get('/api/issues')
+        .then(response => {
+          console.log('Loaded issues:', response.data);
+          renderIssues(response.data);
+        })
+        .catch(err => console.error('Error fetching issues:', err));
+    }
+    
+    // Load initial issues when the page loads
+    loadIssues();
+    
+    // Set up Socket.IO for real-time updates
+    const socket = io();
+    socket.on('connect', () => {
+      console.log('Connected to Socket.IO. Socket ID:', socket.id);
+    });
+    
+    // Listen for real-time updates.
+    // If an issue with the same id already exists, it is removed before appending the updated card.
+    socket.on('issue-event', (data) => {
+      console.log('Real-time update received:', data);
+      const issue = data.object_attributes || data;
+      const container = document.getElementById('issuesContainer');
+      
+      if (issue.id) {
+        const existingCard = container.querySelector(`[data-issue-id="${issue.id}"]`);
+        if (existingCard) {
+          container.removeChild(existingCard);
+        }
+      }
+      
+      container.appendChild(createIssueCard(issue));
+    });
+  </script>
+</body>
+</html>
